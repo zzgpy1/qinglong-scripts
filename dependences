@@ -1,0 +1,6 @@
+requests
+rsa
+axios
+cheerio
+jsdom
+@napi-rs/canvas
