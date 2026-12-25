@@ -4,12 +4,15 @@
 青龙一键创建定时任务
 new Env('一键创建任务')
 
-把仓库里的 7 个签到脚本注册成青龙定时任务，直接写数据库 + 重建
-/ql/data/config/crontab.list + 重新加载系统 crontab，跑完立刻生效，
-不用重启容器、不用手点面板。
+把仓库里的签到脚本注册成规范的青龙定时任务，并清掉 `ql repo` 订阅时
+自动建出来的那堆重复/垃圾任务。
 
-幂等：同名任务已存在就更新命令和排程，不会重复创建。
-脚本路径取本文件所在目录（repo 目录或 scripts 目录都行）。
+为什么需要清理：青龙订阅仓库时，会扫描每个脚本头部的 `new Env('xxx')`
+自动建任务，排程取脚本注释里的 cron。结果就是同名脚本建两遍、非任务
+脚本（sendNotify.js 之类）也被当成任务，还会解析出错名。
+这个脚本以本文件所在目录为唯一真源，重新收敛成 7 个签到任务 + 2 个工具任务。
+
+幂等：重复跑结果一致。执行前自动备份 crontab.list。
 """
 
 import os
@@ -23,16 +26,23 @@ QL_DATA = "/ql/data"
 DB = QL_DATA + "/db/database.sqlite"
 CRONTAB = QL_DATA + "/config/crontab.list"
 
-# (任务名, 脚本相对路径, 排程, 日志名)
+# (任务名, 脚本相对路径, 排程, 日志名, 是否禁用)
+# 禁用的工具任务排程给到 1 月 1 日，等于不自动跑，但能在面板里手动点「运行」
 TASKS = [
-    ("飞牛签到",     "feiniu.js",             "0 0 * * *",   "feiniu"),
-    ("115签到",      "115_sign.py",           "10 7 * * *",  "115_sign"),
-    ("京东每日任务", "jd/jd_daily.js",        "20 7 * * *",  "jd_jd_sign"),
-    ("恩山签到",     "enshan/enshan_sign.py", "30 8 * * *",  "enshan_enshan_sign"),
-    ("天翼云盘",     "tianyi.py",             "15 9 * * *",  "tianyi"),
-    ("百度贴吧",     "tieba.py",              "15 9 * * *",  "tieba"),
-    ("夸克签到",     "kuake.py",              "0 10 * * *",  "kuake"),
+    ("飞牛签到",     "feiniu.js",             "0 0 * * *",   "feiniu",            0),
+    ("115签到",      "115_sign.py",           "10 7 * * *",  "115_sign",          0),
+    ("京东每日任务", "jd/jd_daily.js",        "20 7 * * *",  "jd_jd_sign",        0),
+    ("恩山签到",     "enshan/enshan_sign.py", "30 8 * * *",  "enshan_enshan_sign", 0),
+    ("天翼云盘",     "tianyi.py",             "15 9 * * *",  "tianyi",            0),
+    ("百度贴吧",     "tieba.py",              "15 9 * * *",  "tieba",             0),
+    ("夸克签到",     "kuake.py",              "0 10 * * *",  "kuake",             0),
+    ("一键安装依赖", "install_deps.py",       "0 0 1 1 *",   "install_deps",      1),
+    ("一键创建任务", "setup_tasks.py",        "0 0 1 1 *",   "setup_tasks",       1),
 ]
+
+# 老路径（手工投放时用过），也要一起清理
+# 注意：不要把 /ql/data/scripts/ 放进来，那里可能有用户自建的其他任务，会被误删
+LEGACY_PATHS = ["/ql/data/repo/qinglong-scripts/"]
 
 
 def log(*a):
@@ -55,16 +65,35 @@ def script_root():
     return QL_DATA + "/scripts"
 
 
-def upsert(conn, root, name, rel, sched, log_name):
-    abs_script = os.path.join(root, rel)
-    cmd = "task " + abs_script
+def is_our_repo_cmd(cmd, root):
+    """判断这个任务是不是指向本仓库的脚本（含历史路径、相对路径两种写法）"""
+    if not cmd:
+        return False
+    cmd = cmd.strip()
+    base = os.path.basename(root.rstrip("/"))
+    if root in cmd:
+        return True
+    if base:
+        # ql repo 自动建任务时用的是相对写法：task <owner_repo>/xxx.py
+        if cmd.startswith("task " + base + "/"):
+            return True
+        if ("/repo/" + base + "/") in cmd:
+            return True
+    for legacy in LEGACY_PATHS:
+        if legacy in cmd:
+            return True
+    return False
+
+
+def upsert(conn, root, name, rel, sched, log_name, disabled):
+    cmd = "task " + os.path.join(root, rel)
 
     row = conn.execute("select id from Crontabs where name=?", (name,)).fetchone()
     if row:
         conn.execute(
             "update Crontabs set command=?, schedule=?, log_name=?, status=1, "
-            "isDisabled=0, saved=1, updatedAt=datetime('now') where id=?",
-            (cmd, sched, log_name, row[0]),
+            "isDisabled=?, saved=1, updatedAt=datetime('now') where id=?",
+            (cmd, sched, log_name, disabled, row[0]),
         )
         return row[0], "已更新"
 
@@ -72,14 +101,26 @@ def upsert(conn, root, name, rel, sched, log_name):
         "insert into Crontabs "
         "(name, command, schedule, saved, status, isSystem, isDisabled, isPinned, "
         " labels, log_name, allow_multiple_instances, createdAt, updatedAt) "
-        "values (?,?,?,1,1,0,0,0,'[]',?,0,datetime('now'),datetime('now'))",
-        (name, cmd, sched, log_name),
+        "values (?,?,?,1,1,0,?,0,'[]',?,0,datetime('now'),datetime('now'))",
+        (name, cmd, sched, disabled, log_name),
     )
     return cur.lastrowid, "新建"
 
 
+def cleanup(conn, root, keep_ids):
+    """删掉指向本仓库、但不在规范清单里的任务（ql repo 自动建的重复与垃圾）"""
+    rows = conn.execute("select id, name, command from Crontabs").fetchall()
+    removed = []
+    for tid, name, cmd in rows:
+        if tid in keep_ids:
+            continue
+        if is_our_repo_cmd(cmd, root):
+            conn.execute("delete from Crontabs where id=?", (tid,))
+            removed.append("%s (id=%s)" % (name, tid))
+    return removed
+
+
 def rebuild_crontab(conn):
-    """按数据库里启用的任务重建 crontab.list，再让系统 crontab 加载"""
     rows = conn.execute(
         "select id, command, schedule, log_name, isDisabled, status "
         "from Crontabs order by id"
@@ -91,10 +132,9 @@ def rebuild_crontab(conn):
             continue
         if not command or not schedule:
             continue
-        log_name = log_name or "task"
         lines.append(
             "%s real_time=false no_tee=true ID=%s log_name=%s %s"
-            % (schedule, tid, log_name, command)
+            % (schedule, tid, log_name or "task", command)
         )
 
     if os.path.exists(CRONTAB):
@@ -120,19 +160,30 @@ def main():
 
     conn = sqlite3.connect(DB)
     try:
+        keep_ids = set()
         missing = []
-        for name, rel, sched, log_name in TASKS:
+        for name, rel, sched, log_name, disabled in TASKS:
             if not os.path.exists(os.path.join(root, rel)):
                 missing.append(rel)
                 log("⚠️ 缺脚本，跳过：%s（%s）" % (name, rel))
                 continue
-            tid, action = upsert(conn, root, name, rel, sched, log_name)
-            log("✅ %-12s id=%-3s %-6s %s" % (name, tid, action, sched))
+            tid, action = upsert(conn, root, name, rel, sched, log_name, disabled)
+            keep_ids.add(tid)
+            tag = "（禁用，手动运行）" if disabled else sched
+            log("✅ %-14s id=%-3s %-6s %s" % (name, tid, action, tag))
+
+        removed = cleanup(conn, root, keep_ids)
         conn.commit()
+
+        if removed:
+            log("")
+            log("🧹 清理订阅时自动生成的重复任务 %d 个：" % len(removed))
+            for r in removed:
+                log("   -", r)
 
         total, reloaded = rebuild_crontab(conn)
         log("")
-        log("crontab.list 已重建：%d 条任务" % total)
+        log("crontab.list 已重建：%d 条生效任务" % total)
         log("系统 crontab 重载：", "成功" if reloaded else "失败（可重启容器生效）")
 
         if missing:
