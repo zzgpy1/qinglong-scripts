@@ -109,24 +109,31 @@ def node_ready(global_dir):
     return rc == 0
 
 
-def ensure_canvas_in_system():
+def ensure_system_deps():
     """
     青龙容器里有两套 node 全局目录：
       /ql/data/dep_cache/node/global/<n>/node_modules  → pnpm 管，task 运行时用这份
-      /usr/local/lib/node_modules                      → npm 管，SSH 手动跑时优先这份
-    两套都得有 @napi-rs/canvas，否则总有一个场景会报 canvas 缺失。
+      /usr/local/lib/node_modules                      → npm 管，SSH / docker exec 手跑时用这份
+    两套都补齐，才能保证"面板点运行"和"命令行手动跑"都不报模块缺失。
     """
     sys_dir = "/usr/local/lib/node_modules"
     if not os.path.isdir(sys_dir):
         return True
-    if os.path.isdir(os.path.join(sys_dir, "@napi-rs", "canvas")):
-        log("  ✅ 系统目录已有 canvas")
+
+    missing = []
+    for dep in NODE_DEPS:
+        if not os.path.isdir(os.path.join(sys_dir, *dep.split("/"))):
+            missing.append(dep)
+
+    if not missing:
+        log("  ✅ 系统目录已齐全")
         return True
 
-    log("  → 系统目录补装 canvas（npm -g）")
-    rc, out = sh("npm i -g %s" % CANVAS, timeout=900)
+    log("  → 系统目录补装: %s" % ", ".join(missing))
+    rc, out = sh("npm i -g %s" % " ".join(missing), timeout=1200)
     if rc != 0:
-        log("  ⚠️ 系统目录补装失败（不影响 task 运行，可忽略）")
+        log("  ⚠️ 系统目录补装失败（不影响面板 task 运行，可忽略）")
+        log(out[-600:])
         return False
     log("  ✅ 系统目录补装完成")
     return True
@@ -177,7 +184,7 @@ def install_node():
 
     log("")
     log("▸ 系统全局目录 /usr/local/lib/node_modules")
-    ensure_canvas_in_system()
+    ensure_system_deps()
 
     return ok_all
 
