@@ -1,0 +1,21 @@
+# 真实凭据，绝不入库
+enshan/config.json
+jdcookie.txt
+*.cookie
+*.token.txt
+
+# 依赖与缓存
+node_modules/
+__pycache__/
+*.pyc
+.pnpm-store/
+
+# 运行产物
+*.log
+*.bak
+*.bak-*
+logs/
+
+# 系统
+.DS_Store
+Thumbs.db
