@@ -1,8 +1,8 @@
 # 青龙签到脚本集
 
-自己用的一套青龙签到脚本，7 个站点 + 一键装依赖 + 一键建任务。
+自己用的一套青龙签到脚本，7 个站点 + 一键装依赖 + 一键收敛任务。
 
-换机器、重装容器时，**订阅一次 + 跑一条命令**就恢复到能签到的状态，不用再一个个往面板里敲。
+换机器、重装容器时，**订阅一次 + 跑一条命令**就能恢复到能签到的状态。
 
 ---
 
@@ -18,7 +18,7 @@
 | `tieba.py` | 百度贴吧签到 |
 | `kuake.py` | 夸克网盘签到 |
 | `install_deps.py` | **一键装齐所有 Python / Node 依赖** |
-| `setup_tasks.py` | **一键把这 7 个脚本注册成定时任务** |
+| `setup_tasks.py` | **一键收敛任务：建 7 个签到任务 + 清掉订阅产生的重复任务** |
 
 附带 `notify.py`、`sendNotify.js`、`jd/jd_security.js` 等运行依赖文件。
 
@@ -32,7 +32,7 @@
 
 | 字段 | 填什么 |
 |---|---|
-| 名称 | 签到脚本 |
+| 名称 | `zzgpy1_qinglong-scripts`（**必须用这个名**，见下方说明） |
 | 类型 | 公开仓库 |
 | 链接 | `https://github.com/zzgpy1/qinglong-scripts.git` |
 | 分支 | `main` |
@@ -40,33 +40,42 @@
 | 定时规则 | `0 0 * * *` |
 | 白名单 | 留空（全量同步） |
 
-保存后点「运行」。脚本会拉到 `/ql/data/repo/qinglong-scripts/`。
+保存后点「运行」。脚本会拉到 `/ql/data/repo/zzgpy1_qinglong-scripts/`——青龙用「所有者_仓库名」当目录名，所以订阅名称要和仓库名对上，否则任务里的路径会对不上。
 
-> 想用命令行也行：`ql repo https://github.com/zzgpy1/qinglong-scripts.git`
+> 命令行订阅：`ql repo https://github.com/zzgpy1/qinglong-scripts.git`
 
-**仓库是私有的怎么订阅**：青龙拉私有仓库要把 PAT 塞进 URL：
-
-```
-https://<你的PAT>@github.com/zzgpy1/qinglong-scripts.git
-```
-
-PAT 用 fine-grained token，只勾这一个仓库的 `Contents: Read` 就够。别用会过期的临时 token，否则订阅同步会突然失败。
-
-### 第 2 步：一键装依赖 + 建任务
-
-容器里跑这一条：
+**容器连不上 GitHub 的情况**：青龙订阅走的是容器内 git，国内直连经常 135 秒超时。实测走宿主机代理可通：
 
 ```bash
-docker exec qinglong sh -c 'cd /ql/data/repo/qinglong-scripts && python3 install_deps.py && python3 setup_tasks.py'
+docker exec -e https_proxy=http://192.168.1.175:7890 -e http_proxy=http://192.168.1.175:7890 \
+  qinglong sh -c 'ql repo https://github.com/zzgpy1/qinglong-scripts.git'
 ```
 
-跑完打开面板，7 个任务已经躺在「定时任务」里，状态是启用。
+（代理地址按自己环境改。也可以常驻：在 compose 里给 qinglong 加 `environment: - https_proxy=...`。）
 
-也可以分两步：先只装依赖（`install_deps.py`），确认没问题再建任务（`setup_tasks.py`）。
+### ⚠️ 订阅会自动建一堆乱七八糟的任务
+
+青龙同步仓库时，会扫每个脚本头部的 `new Env('xxx')` 自动建定时任务，排程取脚本注释里的 cron。结果是：
+
+- 同一个脚本建两条（`feiniu.js` 和 `飞牛签到`）
+- `notify.py`、`jd_security.js` 这种辅助文件也被当成任务
+- `sendNotify.js` 还会解析出错名（出现过 `d.assignmentName,`、`` `${AIBOTK_NAME}`, `` 这种）
+
+**不用手动删，第 2 步的脚本会一次性收敛掉。**
+
+### 第 2 步：一键装依赖 + 收敛任务
+
+```bash
+docker exec qinglong sh -c 'cd /ql/data/repo/zzgpy1_qinglong-scripts && python3 install_deps.py && python3 setup_tasks.py'
+```
+
+跑完到面板看「定时任务」：只有 9 条，7 个签到任务启用，2 个工具任务禁用待命，重复的垃圾任务全清掉了。
+
+也可以分两步：先只装依赖，确认没问题再收敛任务。
 
 ### 第 3 步：填环境变量
 
-面板 →「环境变量」，按下面这张表填。**变量名必须一字不差。**
+面板 →「环境变量」，变量名必须一字不差：
 
 | 变量名 | 对应任务 | 说明 |
 |---|---|---|
@@ -81,31 +90,36 @@ docker exec qinglong sh -c 'cd /ql/data/repo/qinglong-scripts && python3 install
 | `TIEBA_COOKIE` | 百度贴吧 | 贴吧 cookie |
 | `PUSH_PLUS_TOKEN` | 全部 | PushPlus 推送 token，不填就不推送 |
 
-恩山不想用环境变量的话，复制 `enshan/config.example.json` 为 `enshan/config.json` 再填：
+恩山不想用环境变量的话：
 
 ```bash
-cp /ql/data/repo/qinglong-scripts/enshan/config.example.json /ql/data/repo/qinglong-scripts/enshan/config.json
+cp /ql/data/repo/zzgpy1_qinglong-scripts/enshan/config.example.json \
+   /ql/data/repo/zzgpy1_qinglong-scripts/enshan/config.json
 ```
 
-> `config.json` 已在 `.gitignore` 里，不会被提交。**别把真实 cookie 提交到仓库。**
+> `config.json` 在 `.gitignore` 里，不会被提交。**别把真实 cookie 提交到仓库。**
 
 ---
 
 ## 任务清单
 
-`setup_tasks.py` 建出来的排程：
+`setup_tasks.py` 收敛后的结果：
 
-| 任务名 | 排程 | 时间 |
-|---|---|---|
-| 飞牛签到 | `0 0 * * *` | 每天 00:00 |
-| 115签到 | `10 7 * * *` | 每天 07:10 |
-| 京东每日任务 | `20 7 * * *` | 每天 07:20 |
-| 恩山签到 | `30 8 * * *` | 每天 08:30 |
-| 天翼云盘 | `15 9 * * *` | 每天 09:15 |
-| 百度贴吧 | `15 9 * * *` | 每天 09:15 |
-| 夸克签到 | `0 10 * * *` | 每天 10:00 |
+| 任务名 | 排程 | 时间 | 状态 |
+|---|---|---|---|
+| 飞牛签到 | `0 0 * * *` | 每天 00:00 | 启用 |
+| 115签到 | `10 7 * * *` | 每天 07:10 | 启用 |
+| 京东每日任务 | `20 7 * * *` | 每天 07:20 | 启用 |
+| 恩山签到 | `30 8 * * *` | 每天 08:30 | 启用 |
+| 天翼云盘 | `15 9 * * *` | 每天 09:15 | 启用 |
+| 百度贴吧 | `15 9 * * *` | 每天 09:15 | 启用 |
+| 夸克签到 | `0 10 * * *` | 每天 10:00 | 启用 |
+| 一键安装依赖 | `0 0 1 1 *` | 不自动跑 | **禁用**，面板手动点运行 |
+| 一键创建任务 | `0 0 1 1 *` | 不自动跑 | **禁用**，面板手动点运行 |
 
-想改时间，直接在面板里改，或者改 `setup_tasks.py` 里的 `TASKS` 再跑一次（会按任务名覆盖，不会重复建）。
+两个工具任务平时禁用，需要重装依赖或重建任务时，在面板里点一次「运行」就行。
+
+想改时间，直接改面板或改 `setup_tasks.py` 里的 `TASKS` 再跑一次（按任务名覆盖，不会重复建）。
 
 ---
 
@@ -113,25 +127,30 @@ cp /ql/data/repo/qinglong-scripts/enshan/config.example.json /ql/data/repo/qingl
 
 青龙面板「依赖管理」里这几项本来是空的，依赖是"野装"的 —— 直接装进容器目录，面板不登记。重装容器就全没了。
 
-而且 **Node 依赖只装在脚本目录是不够的**：
+更麻烦的是青龙容器里有**两套** node 全局目录，两套都要有：
 
-青龙跑 `task` 时，`jsdom` 是从全局依赖目录 `/ql/data/dep_cache/node/global/<n>/node_modules` 加载的。如果只把 `@napi-rs/canvas` 装在脚本自己的 `node_modules` 里，任务运行时会报找不到 canvas（京东任务会掉验证码相关能力）。
+| 目录 | 谁管的 | 什么时候用 |
+|---|---|---|
+| `/ql/data/dep_cache/node/global/<n>/node_modules` | pnpm | 面板点「运行」执行 task 时 |
+| `/usr/local/lib/node_modules` | npm | `docker exec` 进去手动跑时 |
 
-所以 `install_deps.py` 会同时处理：
+只装一套的典型症状：面板能跑但命令行报 `Cannot find module 'axios'`，或者反过来。`@napi-rs/canvas` 更隐蔽——jsdom 会跨目录找它，缺了只在日志里出一条警告。
 
-- **Python**：`requests`、`rsa` → 装进 `/ql/data/dep_cache/python3/lib/python3.*/site-packages`
-- **Node**：`axios`、`cheerio`、`jsdom`、`@napi-rs/canvas` → 装进所有 `/ql/data/dep_cache/node/global/*` 目录
+`install_deps.py` 两套都补：
 
-脚本是幂等的，已经装好会跳过，重复跑没有副作用。跑完自动做一遍自检，逐项打印 OK / FAIL。
+- **Python**：`requests`、`rsa` → `/ql/data/dep_cache/python3/lib/python3.*/site-packages`
+- **Node**：`axios`、`cheerio`、`jsdom`、`@napi-rs/canvas` → dep_cache 所有 global 目录 + `/usr/local/lib/node_modules`（只补缺的）
 
-青龙容器是 Alpine（musl），canvas 装的是 `@napi-rs/canvas-linux-arm64-musl`（ARM 机器）或 `-x64-musl`（x86），由 npm 自动选平台包，不用手动指定。
+幂等，已装好会跳过。跑完自动自检，逐项打印 OK / FAIL。
+
+青龙容器是 Alpine（musl），canvas 会自动选 `linux-arm64-musl` 或 `linux-x64-musl` 平台包，不用手动指定。
 
 ---
 
 ## 常见问题
 
-**任务跑起来报 `getaddrinfo EAI_AGAIN`**
-容器 DNS 挂了。检查 `/etc/resolv.conf` 是否只有 `127.0.0.11`，在 compose 里加：
+**任务报 `getaddrinfo EAI_AGAIN`**
+容器 DNS 挂了。看 `/etc/resolv.conf` 是不是只有 `127.0.0.11`，在 compose 里加：
 
 ```yaml
 dns:
@@ -141,18 +160,14 @@ dns:
 
 然后 `docker compose up -d` 重建容器。
 
-**`setup_tasks.py` 跑完面板里没看到任务**
-先刷新页面。还不行说明 crontab 重载失败，重启一次容器：
-
-```bash
-docker restart qinglong
-```
+**`setup_tasks.py` 跑完面板里没看到变化**
+刷新页面。还不行说明 crontab 重载失败，`docker restart qinglong` 一次。
 
 **京东任务报签名失败**
-`JD_COOKIE` 要含 `thor` 和 `light_key`（`pt_key` 不是必须的）。从 `m.jd.com` 的 Application → Cookies 里整段复制。
+`JD_COOKIE` 要含 `thor` 和 `light_key`（`pt_key` 不是必须的）。从 `m.jd.com` 的 Application → Cookies 整段复制。
 
-**订阅后脚本在哪**
-`/ql/data/repo/qinglong-scripts/`。`setup_tasks.py` 会把任务的命令写成绝对路径，所以脚本在 repo 目录也能正常跑，不需要往 `/ql/data/scripts/` 里搬。
+**订阅后脚本在哪、任务路径为什么要写绝对路径**
+脚本在 `/ql/data/repo/zzgpy1_qinglong-scripts/`。`task` 命令的路径解析规则在不同青龙版本上不一致（绝对路径、相对 `/ql/data/scripts`、相对 `/ql/data/repo` 都有），所以 `setup_tasks.py` 统一写成绝对路径，最稳。
 
 ---
 
@@ -160,15 +175,15 @@ docker restart qinglong
 
 `setup_tasks.py` 每次改 crontab 前会备份成 `/ql/data/config/crontab.list.bak-setup`。
 
-依赖装坏了就删掉重装：
+依赖装坏了，删掉重装：
 
 ```bash
 rm -rf /ql/data/dep_cache/node/global/*/node_modules/jsdom
-python3 /ql/data/repo/qinglong-scripts/install_deps.py
+python3 /ql/data/repo/zzgpy1_qinglong-scripts/install_deps.py
 ```
 
 ---
 
 ## 免责
 
-这些脚本是自用配置，参考了多个开源签到脚本项目的思路。cookie 等凭据一律通过青龙环境变量注入，仓库里不留任何真实凭据。
+自用配置，参考了多个开源签到脚本项目的思路。cookie 等凭据一律通过青龙环境变量注入，仓库里不留任何真实凭据。
