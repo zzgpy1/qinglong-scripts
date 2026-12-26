@@ -31,14 +31,20 @@
 新建订阅弹窗的「名称」框提示语就是"支持拷贝 ql repo/raw 命令，粘贴导入"——青龙对 **window 的 paste 事件**做了监听，弹窗开着时把下面整行粘到任意输入框，就会自动解析并填好类型/链接/白名单/黑名单/依赖文件/分支/唯一值：
 
 ```
-ql repo https://github.com/zzgpy1/qinglong-scripts.git "" "" "dependences" "main"
+ql repo https://github.com/zzgpy1/qinglong-scripts.git "" "notify|sendNotify|jd_security" "dependences" "main"
 ```
 
 粘完只剩「名称」要手填一个（例如 `青龙签到`），点确定，再点运行即可。
 
+**黑名单那一栏是必须的**：青龙订阅是「仓库里每个脚本文件建一条任务」，`notify.py`、`sendNotify.js`、`jd/jd_security.js` 只是被 import 的运行库，不拉黑就会在定时任务里多出 `notify.py`、`sendNotify.js`、`${AIBOTK_NAME}`、`jd_security.js` 这类垃圾条目。黑名单只决定「建不建任务」，文件照常拉取，任务里的 import 不受影响。
+
 **空参数必须写 `""` 占位，不能省略**：参数按位置解析（第 3 个白名单、第 4 个黑名单、第 5 个依赖文件、第 6 个分支），少写一个 `""`，`dependences` 就会被当成黑名单，分支也会跟着错位——这是手填最容易翻车的地方。
 
 **报 `Invalid subscription alias` 怎么办**：这个错 99% 不是参数写错，而是从聊天窗口/网页复制过来的串里混进了看不见的字符（零宽空格 U+200B、BOM U+FEFF 等，属 Unicode `Cf` 类）。青龙后端校验唯一值用的是 `/^[^\s\\\p{C}]+$/u`，`\p{C}` 会把这类字符判为非法直接 400；而前端只有「链接」框有格式校验，「分支」「唯一值」不校验，所以界面上看起来完全正常、点确定却报错。解决：**别整串粘，粘完后把「分支」框 Ctrl+A 删掉手打 `main`**，唯一值会跟着重算成干净的 `仓库名_main`。链接框漏了 `.git` 也会报同类错误（此时链接框下方会有红字「链接与模式不匹配」，唯一值只剩 `_main`）。
+
+### 已经有垃圾任务怎么清
+
+订阅已经跑过、定时任务里已经躺着 `notify.py` / `sendNotify.js` / `jd_security.js` 这些条目时，跑一次「一键创建任务」（`setup_tasks.py`）就行：它按本目录重新收敛成 9 条任务，并把指向本仓库、但不在清单里的任务全部删掉（删除前自动备份 `crontab.list`）。也可以在面板里多选这些条目直接删，下次订阅时带上黑名单就不会再生成。
 
 ### 或者：一条命令
 
