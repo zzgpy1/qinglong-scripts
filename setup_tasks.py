@@ -90,15 +90,23 @@ def sub_id_for(conn, root):
 
     青龙删订阅时执行的是 `delete from Crontabs where sub_id = 订阅id`，
     所以任务必须写上 sub_id，否则删订阅时带不走，会留下一堆孤儿任务。
+
+    订阅的 alias 由面板按 `仓库名_分支` 生成（如 zzgpy1_qinglong-scripts_main），
+    而 name 可能只写了仓库名，所以这里用前缀匹配兜住两种情况。
     """
     alias = os.path.basename(root.rstrip("/"))
     try:
-        row = conn.execute(
-            "select id from Subscriptions where alias=? or name=?", (alias, alias)
-        ).fetchone()
+        rows = conn.execute("select id, name, alias from Subscriptions").fetchall()
     except Exception:
         return 0
-    return row[0] if row else 0
+    for sid, name, al in rows:
+        for cand in (al or "", name or ""):
+            cand = cand.strip()
+            if not cand:
+                continue
+            if cand == alias or alias.startswith(cand) or cand.startswith(alias):
+                return sid
+    return 0
 
 
 def upsert(conn, root, name, rel, sched, log_name, disabled, sub_id=0):
