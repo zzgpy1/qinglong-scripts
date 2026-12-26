@@ -97,9 +97,25 @@ def install_python():
 
 # ---------------- Node ----------------
 
+def node_major():
+    """当前容器的 node 主版本号，青龙按它分全局依赖目录"""
+    rc, out = sh("node -v", timeout=60)
+    m = re.match(r"v(\d+)", out.strip())
+    return m.group(1) if m else None
+
+
 def node_globals():
-    """列出青龙所有 node 全局依赖目录"""
-    dirs = [p for p in glob.glob("%s/dep_cache/node/global/*" % QL_DATA) if os.path.isdir(p)]
+    """列出青龙所有 node 全局依赖目录；全新容器还没跑过 node 任务时目录不存在，按 node 主版本自建"""
+    base = "%s/dep_cache/node/global" % QL_DATA
+    dirs = [p for p in glob.glob("%s/*" % base) if os.path.isdir(p)]
+    if not dirs:
+        major = node_major()
+        if not major:
+            return []
+        target = os.path.join(base, major)
+        os.makedirs(os.path.join(target, "node_modules"), exist_ok=True)
+        log("⚠️ 全局依赖目录不存在，已按 node %s 自建: %s" % (major, target))
+        dirs = [target]
     return sorted(dirs, key=lambda p: int(os.path.basename(p)) if os.path.basename(p).isdigit() else -1)
 
 
