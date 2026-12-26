@@ -26,6 +26,20 @@
 
 ## 新机器怎么用
 
+### 最快：一条命令
+
+青龙 2.25 的订阅页没有导入功能，也不能粘贴链接自动填参，只能一个个手填。不想填的话，在 NAS 上执行：
+
+```bash
+sh bootstrap.sh http://192.168.1.4:5700 zzgpy 面板密码
+```
+
+它做的事：建好订阅（名称 `zzgpy1_qinglong-scripts`、分支 `main`、依赖文件 `dependences`、定时 `0 0 * * *` 全部预设）→ 立即运行一次 → 轮询到新定时任务出现 → 打印下一步。
+
+重复执行只会复用已有订阅再跑一次，不会建出第二条。只看不跑：`DRY=1 sh bootstrap.sh ...`
+
+> 脚本被订阅拉到 `/ql/data/repo/zzgpy1_qinglong-scripts_main/bootstrap.sh` 后，也可以直接 `docker exec qinglong sh /ql/data/repo/zzgpy1_qinglong-scripts_main/bootstrap.sh http://127.0.0.1:5700 用户名 密码`。
+
 ### 第 1 步：订阅
 
 青龙面板 →「订阅管理」→ 新建订阅：
@@ -40,7 +54,7 @@
 | 定时规则 | `0 0 * * *` |
 | 白名单 | 留空（全量同步） |
 
-保存后点「运行」。脚本会拉到 `/ql/data/repo/zzgpy1_qinglong-scripts/`——青龙用「所有者_仓库名」当目录名，所以订阅名称要和仓库名对上，否则任务里的路径会对不上。
+保存后点「运行」。实测落地目录是 `/ql/data/repo/zzgpy1_qinglong-scripts_main/`——分支名被拼进了目录名。`setup_tasks.py` 以自己所在目录为准生成任务路径，所以带不带 `_main` 都能对上；但别照本文手抄绝对路径去建任务。
 
 > 命令行订阅：`ql repo https://github.com/zzgpy1/qinglong-scripts.git`
 
@@ -65,8 +79,12 @@ docker exec -e https_proxy=http://192.168.1.175:7890 -e http_proxy=http://192.16
 
 ### 第 2 步：一键装依赖 + 收敛任务
 
+面板「定时任务」里点一次 **一键创建任务** 的「运行」就行（`setup_tasks.py` 里已经合进依赖检查，跑完依赖和任务一起到位）。
+
+也可以用命令行：
+
 ```bash
-docker exec qinglong sh -c 'cd /ql/data/repo/zzgpy1_qinglong-scripts && python3 install_deps.py && python3 setup_tasks.py'
+docker exec qinglong sh -c 'cd /ql/data/repo/zzgpy1_qinglong-scripts_main && python3 setup_tasks.py'
 ```
 
 跑完到面板看「定时任务」：只有 9 条，7 个签到任务启用，2 个工具任务禁用待命，重复的垃圾任务全清掉了。
