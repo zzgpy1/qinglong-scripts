@@ -85,24 +85,40 @@ def is_our_repo_cmd(cmd, root):
     return False
 
 
-def upsert(conn, root, name, rel, sched, log_name, disabled):
+def sub_id_for(conn, root):
+    """找出本仓库对应的订阅 id。
+
+    青龙删订阅时执行的是 `delete from Crontabs where sub_id = 订阅id`，
+    所以任务必须写上 sub_id，否则删订阅时带不走，会留下一堆孤儿任务。
+    """
+    alias = os.path.basename(root.rstrip("/"))
+    try:
+        row = conn.execute(
+            "select id from Subscriptions where alias=? or name=?", (alias, alias)
+        ).fetchone()
+    except Exception:
+        return 0
+    return row[0] if row else 0
+
+
+def upsert(conn, root, name, rel, sched, log_name, disabled, sub_id=0):
     cmd = "task " + os.path.join(root, rel)
 
     row = conn.execute("select id from Crontabs where name=?", (name,)).fetchone()
     if row:
         conn.execute(
             "update Crontabs set command=?, schedule=?, log_name=?, status=1, "
-            "isDisabled=?, saved=1, updatedAt=datetime('now') where id=?",
-            (cmd, sched, log_name, disabled, row[0]),
+            "isDisabled=?, saved=1, sub_id=?, updatedAt=datetime('now') where id=?",
+            (cmd, sched, log_name, disabled, sub_id, row[0]),
         )
         return row[0], "已更新"
 
     cur = conn.execute(
         "insert into Crontabs "
         "(name, command, schedule, saved, status, isSystem, isDisabled, isPinned, "
-        " labels, log_name, allow_multiple_instances, createdAt, updatedAt) "
-        "values (?,?,?,1,1,0,?,0,'[]',?,0,datetime('now'),datetime('now'))",
-        (name, cmd, sched, disabled, log_name),
+        " labels, log_name, sub_id, allow_multiple_instances, createdAt, updatedAt) "
+        "values (?,?,?,1,1,0,?,0,'[]',?,?,0,datetime('now'),datetime('now'))",
+        (name, cmd, sched, disabled, log_name, sub_id),
     )
     return cur.lastrowid, "新建"
 
@@ -173,6 +189,13 @@ def main():
 
     conn = sqlite3.connect(DB)
     try:
+        sid = sub_id_for(conn, root)
+        if sid:
+            log("关联订阅: id=%s（删订阅时会连带删除这些任务）" % sid)
+        else:
+            log("⚠️ 没找到对应订阅，任务将不会随订阅一起删除")
+        log("")
+
         keep_ids = set()
         missing = []
         for name, rel, sched, log_name, disabled in TASKS:
@@ -180,7 +203,7 @@ def main():
                 missing.append(rel)
                 log("⚠️ 缺脚本，跳过：%s（%s）" % (name, rel))
                 continue
-            tid, action = upsert(conn, root, name, rel, sched, log_name, disabled)
+            tid, action = upsert(conn, root, name, rel, sched, log_name, disabled, sid)
             keep_ids.add(tid)
             tag = "（禁用，手动运行）" if disabled else sched
             log("✅ %-14s id=%-3s %-6s %s" % (name, tid, action, tag))
