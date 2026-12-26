@@ -158,6 +158,19 @@ def main():
     log("脚本目录:", root)
     log("")
 
+    # 先把依赖补齐（幂等，已装会跳过），再收敛任务：
+    # 新容器里这两件事通常要一起做，合成一步省得在面板里点两次。
+    try:
+        sys.path.insert(0, root)
+        import install_deps
+        log("--- 依赖检查 ---")
+        install_deps.main()
+        log("--- 依赖检查结束 ---")
+        log("")
+    except Exception as e:
+        log("⚠️ 依赖安装步骤异常，继续收敛任务：%s" % e)
+        log("")
+
     conn = sqlite3.connect(DB)
     try:
         keep_ids = set()
