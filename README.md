@@ -26,9 +26,21 @@
 
 ## 新机器怎么用
 
-### 最快：一条命令
+### 最省事：面板里粘一串（青龙原生支持）
 
-青龙 2.25 的订阅页没有导入功能，也不能粘贴链接自动填参，只能一个个手填。不想填的话，在 NAS 上执行：
+新建订阅弹窗的「名称」框提示语就是"支持拷贝 ql repo/raw 命令，粘贴导入"——青龙对 **window 的 paste 事件**做了监听，弹窗开着时把下面整行粘到任意输入框，就会自动解析并填好类型/链接/白名单/黑名单/依赖文件/分支/唯一值：
+
+```
+ql repo https://github.com/zzgpy1/qinglong-scripts.git "" "" "dependences" "main"
+```
+
+粘完只剩「名称」要手填一个（例如 `青龙签到`），点确定，再点运行即可。
+
+**空参数必须写 `""` 占位，不能省略**：参数按位置解析（第 3 个白名单、第 4 个黑名单、第 5 个依赖文件、第 6 个分支），少写一个 `""`，`dependences` 就会被当成黑名单，分支也会跟着错位——这是手填最容易翻车的地方。
+
+### 或者：一条命令
+
+不想点面板的话，在 NAS 上执行：
 
 ```bash
 sh bootstrap.sh http://192.168.1.4:5700 zzgpy 面板密码
@@ -40,7 +52,7 @@ sh bootstrap.sh http://192.168.1.4:5700 zzgpy 面板密码
 
 > 脚本被订阅拉到 `/ql/data/repo/zzgpy1_qinglong-scripts_main/bootstrap.sh` 后，也可以直接 `docker exec qinglong sh /ql/data/repo/zzgpy1_qinglong-scripts_main/bootstrap.sh http://127.0.0.1:5700 用户名 密码`。
 
-### 第 1 步：订阅
+### 手动建：第 1 步 订阅
 
 青龙面板 →「订阅管理」→ 新建订阅：
 
