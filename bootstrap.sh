@@ -46,7 +46,7 @@ if [ -n "$SUB_ID" ]; then
   echo "  ✅ 已有同名订阅 id=$SUB_ID，直接复用（不重复创建）"
 else
   echo "  没有，创建中..."
-  BODY="{\"name\":\"$SUB_NAME\",\"alias\":\"$SUB_NAME\",\"type\":\"public-repo\",\"url\":\"$SUB_URL\",\"branch\":\"main\",\"whitelist\":\"\",\"blacklist\":\"\",\"dependences\":\"dependences\",\"schedule\":\"0 0 * * *\",\"schedule_type\":\"crontab\",\"autoAddCron\":true,\"autoDelCron\":false}"
+  BODY="{\"name\":\"$SUB_NAME\",\"alias\":\"${SUB_NAME}_main\",\"type\":\"public-repo\",\"url\":\"$SUB_URL\",\"branch\":\"main\",\"whitelist\":\"\",\"blacklist\":\"\",\"dependences\":\"dependences\",\"schedule\":\"0 0 * * *\",\"schedule_type\":\"crontab\",\"autoAddCron\":true,\"autoDelCron\":true}"
   CREATE=$(curl -s -m 20 -X POST "$BASE/api/subscriptions" -H "$AUTH" \
     -H 'Content-Type: application/json' -d "$BODY")
   SUB_ID=$(echo "$CREATE" | sed -n 's/.*"id":\([0-9]*\).*/\1/p' | head -1)
