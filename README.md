@@ -21,12 +21,12 @@
 
 自己用的一套青龙签到脚本。换机器、重装容器时，**订阅一次 + 跑一条命令**就能恢复到能签到的状态。
 
-| 优点 | 具体怎么做 |
+| 特点 | 具体怎么做 |
 | --- | --- |
-| **只建该建的任** | 黑名单覆盖 6 个非任务文件，订阅后定时任务里只有 7 个签到 + 2 个禁用工具 |
+| **只建该建的任务** | 黑名单覆盖 6 个非任务文件，订阅后定时任务里只有 7 个签到 + 2 个禁用工具 |
 | **不靠面板装依赖** | `install_deps.py` 把两套 node 全局目录、Python 包一次补齐，幂等可重跑 |
-| **任务名可重复收敛** | `setup_tasks.py` 按任务名 upsert，改时间改路径都不会越积越多 |
-| **排污不靠手动** | 指向本仓库的重复与垃圾任务会被自动清掉，改 crontab 前自动备份 |
+| **任务收敛不膨胀** | `setup_tasks.py` 按任务名 upsert，改时间改路径都不会越积越多 |
+| **排污不靠手动** | 指向本仓库的重复与垃圾任务自动清掉，改 crontab 前自动备份 |
 
 ## 快速开始
 
@@ -102,7 +102,7 @@ DRY=1 sh bootstrap.sh http://192.168.1.4:5700 zzgpy 面板密码
 | 链接 | `https://github.com/zzgpy1/qinglong-scripts.git` |
 | 分支 | `main`（**手打，别右键粘贴**） |
 | 白名单 | 留空 |
-| 黑名单 | `notify|sendNotify|jd_security|bootstrap|recharge_gold|jd_sign` |
+| 黑名单 | `notify\|sendNotify\|jd_security\|bootstrap\|recharge_gold\|jd_sign` |
 | 依赖文件 | `dependences` |
 | 定时类型 | crontab |
 | 定时规则 | `0 0 * * *` |
