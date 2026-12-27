@@ -34,17 +34,17 @@
 
 | 方式 | 命令 / 操作 | 适用 |
 | --- | --- | --- |
-| **A. 一键脚本** | `sh bootstrap.sh http://192.168.1.4:5700 用户名 密码` | 推荐，不走剪贴板，不会碰到 alias 报错 |
+| **A. 一键脚本** | `sh bootstrap.sh http://<面板地址>:5700 <用户名> <密码>` | 推荐，不走剪贴板，不会碰到 alias 报错 |
 | **B. 面板手建** | 只粘链接，其余字段手填（含黑名单） | 想自己掌控每个字段 |
 
 不管哪种，建完订阅后都要在面板点一次 **定时任务 → 一键创建任务 → 运行**，把依赖装齐、任务收敛成 9 条。
 
 ```bash
 # 在 NAS 上执行（青龙容器和飞牛系统自带 curl / sed）
-sh bootstrap.sh http://192.168.1.4:5700 zzgpy 面板密码
+sh bootstrap.sh http://<你的NAS地址>:5700 <用户名> <密码>
 
 # 只看不跑
-DRY=1 sh bootstrap.sh http://192.168.1.4:5700 zzgpy 面板密码
+DRY=1 sh bootstrap.sh http://<你的NAS地址>:5700 <用户名> <密码>
 ```
 
 `bootstrap.sh` 会建好订阅（名称 `zzgpy1_qinglong-scripts`、分支 `main`、依赖文件 `dependences`、黑名单已预设、定时 `0 0 * * *`）→ 立即跑一次 → 等到新任务出现 → 打印下一步。重复执行只复用旧订阅，不会建出第二条。
@@ -121,7 +121,7 @@ ql repo https://github.com/zzgpy1/qinglong-scripts.git "" "notify|sendNotify|jd_
 容器连不上 GitHub（日志里 135 秒超时）时，可以借宿主机代理跑一次：
 
 ```bash
-docker exec -e https_proxy=http://192.168.1.175:7890 -e http_proxy=http://192.168.1.175:7890 \
+docker exec -e https_proxy=http://<代理地址>:7890 -e http_proxy=http://<代理地址>:7890 \
   qinglong sh -c 'ql repo https://github.com/zzgpy1/qinglong-scripts.git "" "notify|sendNotify|jd_security|bootstrap|recharge_gold|jd_sign" "dependences" "main"'
 ```
 
@@ -215,7 +215,7 @@ cp /ql/data/repo/zzgpy1_qinglong-scripts_main/enshan/config.example.json \
 | --- | --- |
 | 订阅跑完多出 `notify.py`、`bootstrap.sh` 这类任务 | 黑名单没填。补上那一串，再跑一次 `setup_tasks.py` |
 | `jd/jd_token.json` 能删吗 | **不能**。它是京东签名用的设备指纹（`WQ_*`、`JDst_rac_*`），不含 cookie；删了 `jd_daily.js` 启动就退，报 `签名环境加载失败` |
-| 任务报 `getaddrinfo EAI_AGAIN` | 容器 DNS 挂了。在 compose 里加 `dns: [192.168.1.1, 223.5.5.5]`，再 `docker compose up -d` |
+| 任务报 `getaddrinfo EAI_AGAIN` | 容器 DNS 挂了。在 compose 里加 `dns: [<路由器IP>, 223.5.5.5]`，再 `docker compose up -d` |
 | `setup_tasks.py` 跑完面板没变化 | 刷新页面；仍不对就 `docker restart qinglong` 一次 |
 | 京东任务报签名失败 | `JD_COOKIE` 要含 `thor` 和 `light_key`（`pt_key` 不是必须） |
 | 任务路径为什么要写绝对路径 | 不同青龙版本对 `task` 路径解析不一致（绝对 / 相对 `scripts` / 相对 `repo`），`setup_tasks.py` 统一写绝对路径最稳 |

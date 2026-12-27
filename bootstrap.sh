@@ -8,9 +8,9 @@
 #
 # 用法：
 #   sh bootstrap.sh <面板地址> <用户名> <密码>
-#   例：sh bootstrap.sh http://192.168.1.4:5700 zzgpy 你的面板密码
+#   例：sh bootstrap.sh http://<你的NAS地址>:5700 <用户名> <密码>
 #
-#   只看不跑：DRY=1 sh bootstrap.sh http://192.168.1.4:5700 zzgpy 密码
+#   只看不跑：DRY=1 sh bootstrap.sh <面板地址> <用户名> <密码>
 #
 # 依赖：curl、sed（青龙容器和飞牛系统都自带）
 
@@ -24,7 +24,7 @@ SUB_BLACKLIST="notify|sendNotify|jd_security|bootstrap|recharge_gold|jd_sign"
 
 if [ -z "$USER_NAME" ] || [ -z "$PASS" ]; then
   echo "用法: sh bootstrap.sh <面板地址> <用户名> <密码>"
-  echo "例:   sh bootstrap.sh http://192.168.1.4:5700 zzgpy 面板密码"
+  echo "例:   sh bootstrap.sh http://<你的NAS地址>:5700 <用户名> 面板密码"
   exit 1
 fi
 
