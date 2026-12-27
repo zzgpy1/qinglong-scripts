@@ -8,7 +8,7 @@ new Env('一键安装依赖')
 
 装两种：
   Python: requests, rsa
-  Node  : axios, cheerio, jsdom, @napi-rs/canvas
+  Node  : axios, cheerio, jsdom, undici, @napi-rs/canvas
 
 Node 依赖必须装进青龙的全局依赖目录（/ql/data/dep_cache/node/global/<n>/），
 不能只装在脚本目录——青龙 task 运行时 jsdom 优先从全局目录解析，
@@ -23,7 +23,7 @@ import subprocess
 
 QL_DATA = "/ql/data"
 PY_DEPS = ["requests", "rsa"]
-NODE_DEPS = ["axios", "cheerio", "jsdom", "@napi-rs/canvas"]
+NODE_DEPS = ["axios", "cheerio", "jsdom", "undici", "@napi-rs/canvas"]
 CANVAS = "@napi-rs/canvas"
 PY_MIRROR = "https://pypi.tuna.tsinghua.edu.cn/simple"
 NPM_MIRROR = "https://registry.npmmirror.com"
