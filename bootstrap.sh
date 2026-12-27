@@ -19,8 +19,8 @@ USER_NAME="$2"
 PASS="$3"
 SUB_NAME="zzgpy1_qinglong-scripts"
 SUB_URL="https://github.com/zzgpy1/qinglong-scripts.git"
-# 运行库不能被建成定时任务，否则每次同步都多出必报警的任务
-SUB_BLACKLIST="notify|sendNotify|jd_security"
+# 运行库 / 工具脚本不能被建成定时任务，否则每次同步都多出必报警的任务
+SUB_BLACKLIST="notify|sendNotify|jd_security|bootstrap|recharge_gold|jd_sign"
 
 if [ -z "$USER_NAME" ] || [ -z "$PASS" ]; then
   echo "用法: sh bootstrap.sh <面板地址> <用户名> <密码>"
@@ -48,8 +48,8 @@ SUBS=$(curl -s -m 15 "$BASE/api/subscriptions?searchValue=&page=1&pageSize=50" -
 SUB_ID=$(echo "$SUBS" | tr '{' '\n' | grep "\"name\":\"$SUB_NAME\"" | sed -n 's/.*"id":\([0-9]*\).*/\1/p' | head -1)
 
 if [ -n "$SUB_ID" ]; then
-  echo "  ✅ 已有同名订阅 id=$SUB_ID，直接复用（不重复创建，也故意不改它的字段）"
-  echo "     若这条订阅是旧版建的，它可能没有黑名单；请到面板确认黑名单为：$SUB_BLACKLIST"
+  echo "  ✅ 已有同名订阅 id=$SUB_ID，直接复用（不重复创建，也不去改它的字段）"
+  echo "     若这条订阅是旧建的、黑名单为空，请到面板把它改成：$SUB_BLACKLIST"
 else
   echo "  没有，创建中..."
   BODY="{\"name\":\"$SUB_NAME\",\"alias\":\"${SUB_NAME}_main\",\"type\":\"public-repo\",\"url\":\"$SUB_URL\",\"branch\":\"main\",\"whitelist\":\"\",\"blacklist\":\"$SUB_BLACKLIST\",\"dependences\":\"dependences\",\"schedule\":\"0 0 * * *\",\"schedule_type\":\"crontab\",\"autoAddCron\":true,\"autoDelCron\":true}"
@@ -62,7 +62,9 @@ else
     echo "   本脚本的 alias 固定为 ${SUB_NAME}_main，不应出现该错；请把上面返回贴出来排查。"
     exit 1
   fi
-  echo "  ✅ 已创建 id=$SUB_ID（名称/分支 main/依赖文件 dependences/黑名单 $SUB_BLACKLIST/定时 0 0 * * *）"
+  echo "  ✅ 已创建 id=$SUB_ID"
+  echo "     分支 main / 依赖文件 dependences / 定时 0 0 * * *"
+  echo "     黑名单 $SUB_BLACKLIST"
 fi
 
 BEFORE=$(curl -s -m 10 "$BASE/api/crons?searchValue=&page=1&pageSize=200" -H "$AUTH" | sed -n 's/.*"total":\([0-9]*\).*/\1/p')
@@ -102,5 +104,5 @@ fi
 
 echo
 echo "下一步（面板里点一次）：定时任务 → 找「一键创建任务」→ 运行"
-echo "  它会补齐 Python / Node 依赖，并把订阅自动生成的重复任务收敛成 9 条"
+echo "  它会补齐 Python / Node 依赖，并把订阅建出来的任务收敛成 9 条（7 个签到 + 2 个工具，工具禁用）"
 echo "  之后填环境变量（JD_COOKIE 等），再把要用的任务启用"
