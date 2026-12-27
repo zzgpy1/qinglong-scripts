@@ -1,5 +1,6 @@
 # 真实凭据，绝不入库
 enshan/config.json
+jd/jd_token.json
 jdcookie.txt
 *.cookie
 *.token.txt

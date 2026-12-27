@@ -3,4 +3,5 @@ rsa
 axios
 cheerio
 jsdom
+undici
 @napi-rs/canvas
