@@ -1,6 +1,5 @@
 # 真实凭据，绝不入库
 enshan/config.json
-jd/jd_token.json
 jdcookie.txt
 *.cookie
 *.token.txt
@@ -20,3 +19,6 @@ logs/
 # 系统
 .DS_Store
 Thumbs.db
+
+# 注意：jd/jd_token.json 是京东签名必需的设备指纹，不是凭据，不要加进这里也不要删，
+# 删了 jd/jd_daily.js 会在启动阶段直接退出（签名环境加载失败）。
